@@ -12,6 +12,7 @@ from content_moderator.models.responses import (
     AISummary,
     AnalysisResponse,
     CategoryScore,
+    SafetyStatus,
     ServiceStatus,
     TextSafetyResult,
     VisualSafetyResult,
@@ -164,7 +165,7 @@ class OrchestratorService:
             scores.append(text_safety.overall_score)
 
         overall_score = round(sum(scores) / len(scores), 1) if scores else None
-        overall_status = (
+        overall_status: SafetyStatus | None = (
             determine_status(overall_score, "overall", is_visual=True)
             if overall_score is not None
             else None
@@ -246,11 +247,24 @@ class OrchestratorService:
             "political_content": summary.political_content_score,
         }
 
+        details_map: dict[str, str] = {}
+        if scores["brand_mentions"] < 85.0:
+            details_map["brand_mentions"] = (
+                "Brand mention safety is below threshold. "
+                "Review content for unauthorized or negative brand references."
+            )
+        if scores["disclosure_compliance"] < 85.0:
+            details_map["disclosure_compliance"] = (
+                "Disclosure compliance is below threshold. "
+                "Ensure sponsored content includes required FTC/advertising disclosures."
+            )
+
         categories = [
             CategoryScore(
                 category=cat,
                 score=score,
                 status=determine_status(score, cat, is_visual=False),
+                details=details_map.get(cat),
             )
             for cat, score in scores.items()
         ]
