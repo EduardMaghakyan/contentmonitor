@@ -16,7 +16,7 @@ services:
   # --- Observability Stack ---
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.119.0
+    image: otel/opentelemetry-collector-contrib
     ports:
       - "4317:4317"
       - "4318:4318"
@@ -25,14 +25,14 @@ services:
       - ./docker/observability/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
 
   prometheus:
-    image: prom/prometheus:v3.3.1
+    image: prom/prometheus
     ports:
       - "9090:9090"
     volumes:
       - ./docker/observability/prometheus.yml:/etc/prometheus/prometheus.yml
 
   tempo:
-    image: grafana/tempo:2.7.2
+    image: grafana/tempo:2.5.0
     ports:
       - "3200:3200"
     volumes:
@@ -40,12 +40,12 @@ services:
     command: ["-config.file=/etc/tempo.yaml"]
 
   loki:
-    image: grafana/loki:3.5.0
+    image: grafana/loki
     ports:
       - "3100:3100"
 
   grafana:
-    image: grafana/grafana:12.0.0
+    image: grafana/grafana
     ports:
       - "3000:3000"
     environment:

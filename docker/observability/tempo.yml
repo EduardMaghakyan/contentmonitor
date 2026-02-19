@@ -10,6 +10,19 @@ distributor:
         grpc:
           endpoint: 0.0.0.0:4317
 
+metrics_generator:
+  ring:
+    kvstore:
+      store: inmemory
+    instance_addr: "127.0.0.1"
+  processor:
+    local_blocks: {}
+  storage:
+    path: /var/tempo/generator/wal
+    remote_write: []
+  traces_storage:
+    path: /var/tempo/generator/traces
+
 storage:
   trace:
     backend: local
@@ -17,3 +30,9 @@ storage:
       path: /var/tempo/traces
     wal:
       path: /var/tempo/wal
+
+overrides:
+  defaults:
+    metrics_generator:
+      processors:
+        - local-blocks
