@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     sightengine_timeout: float = 90.0
     assemblyai_timeout: float = 120.0
 
+    use_fake_services: bool = False
     debug: bool = False
     log_level: str = "INFO"
 
