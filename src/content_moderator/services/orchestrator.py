@@ -19,12 +19,10 @@ from content_moderator.models.responses import (
     determine_status,
     sightengine_to_safety,
 )
-from content_moderator.services.summarizer import ContentSafetySummary, SummarizerService
-from content_moderator.services.transcription import TranscriptionResult, TranscriptionService
-from content_moderator.services.visual_moderation import (
-    VisualModerationResult,
-    VisualModerationService,
-)
+from content_moderator.services.protocols import Summarizer, Transcriber, VisualModerator
+from content_moderator.services.summarizer import ContentSafetySummary
+from content_moderator.services.transcription import TranscriptionResult
+from content_moderator.services.visual_moderation import VisualModerationResult
 
 logger = structlog.get_logger()
 
@@ -32,9 +30,9 @@ logger = structlog.get_logger()
 class OrchestratorService:
     def __init__(
         self,
-        transcription: TranscriptionService,
-        visual_moderation: VisualModerationService,
-        summarizer: SummarizerService,
+        transcription: Transcriber,
+        visual_moderation: VisualModerator,
+        summarizer: Summarizer,
     ) -> None:
         self._transcription = transcription
         self._visual = visual_moderation
