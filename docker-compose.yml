@@ -10,8 +10,19 @@ services:
     environment:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
       - OTEL_SERVICE_NAME=content-moderator
+      - USE_FAKE_SERVICES=true
     depends_on:
       - otel-collector
+
+  loadgenerator:
+    build:
+      context: docker/loadgenerator
+    environment:
+      - FRONTEND_ADDR=app:8000
+      - USERS=10
+      - RATE=1
+    depends_on:
+      - app
 
   # --- Observability Stack ---
 
