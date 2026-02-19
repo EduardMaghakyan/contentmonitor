@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import logging
-
 import httpx
+import structlog
 from pydantic import BaseModel
 
 from content_moderator.config import Settings
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 SIGHTENGINE_CHECK_URL = "https://api.sightengine.com/1.0/check.json"
 SIGHTENGINE_VIDEO_SYNC_URL = "https://api.sightengine.com/1.0/video/check-sync.json"
@@ -35,6 +34,7 @@ class VisualModerationService:
         self._models = settings.sightengine_models
 
     async def moderate_video(self, video_url: str) -> VisualModerationResult:
+        logger.debug("visual_moderation_started", video_url=video_url)
         params = {
             "stream_url": video_url,
             "models": self._models,
@@ -53,9 +53,12 @@ class VisualModerationService:
         frames = self._parse_frames(data)
         aggregate = self._aggregate_frames(frames)
 
-        return VisualModerationResult(frames=frames, aggregate_scores=aggregate)
+        result = VisualModerationResult(frames=frames, aggregate_scores=aggregate)
+        logger.debug("visual_moderation_completed", frames_analyzed=len(frames))
+        return result
 
     async def moderate_image(self, image_url: str) -> VisualModerationResult:
+        logger.debug("visual_moderation_started", image_url=image_url)
         params = {
             "url": image_url,
             "models": self._models,
@@ -74,7 +77,9 @@ class VisualModerationService:
         frame = self._parse_single_frame(data, position_ms=0)
         aggregate = self._aggregate_frames([frame])
 
-        return VisualModerationResult(frames=[frame], aggregate_scores=aggregate)
+        result = VisualModerationResult(frames=[frame], aggregate_scores=aggregate)
+        logger.debug("visual_moderation_completed", frames_analyzed=1)
+        return result
 
     def _parse_frames(self, data: dict) -> list[FrameAnalysis]:
         raw_frames = data.get("data", {}).get("frames", [])

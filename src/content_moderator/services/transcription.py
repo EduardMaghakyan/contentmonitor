@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 from typing import Any
 
 import assemblyai as aai
+import structlog
 from pydantic import BaseModel
 
 from content_moderator.config import Settings
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 class ContentSafetyLabel(BaseModel):
@@ -31,6 +31,7 @@ class TranscriptionService:
         self._transcriber = aai.Transcriber(config=self._config)
 
     async def transcribe(self, video_url: str) -> TranscriptionResult:
+        logger.debug("transcription_started", video_url=video_url)
         transcript = await asyncio.to_thread(self._transcriber.transcribe, video_url)
 
         if transcript.status == aai.TranscriptStatus.error:
@@ -38,11 +39,17 @@ class TranscriptionService:
 
         labels = self._extract_safety_labels(transcript)
 
-        return TranscriptionResult(
+        result = TranscriptionResult(
             text=transcript.text or "",
             content_safety_labels=labels,
             duration_seconds=transcript.audio_duration,
         )
+        logger.debug(
+            "transcription_completed",
+            duration_seconds=result.duration_seconds,
+            label_count=len(labels),
+        )
+        return result
 
     def _extract_safety_labels(self, transcript: Any) -> list[ContentSafetyLabel]:
         labels: list[ContentSafetyLabel] = []

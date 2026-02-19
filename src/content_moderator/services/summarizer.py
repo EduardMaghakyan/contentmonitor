@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
-import logging
 
+import structlog
 from anthropic import AsyncAnthropic
 from pydantic import BaseModel, Field
 
@@ -10,7 +10,7 @@ from content_moderator.config import Settings
 from content_moderator.services.transcription import TranscriptionResult
 from content_moderator.services.visual_moderation import VisualModerationResult
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 SYSTEM_PROMPT = """\
 You are a brand safety analyst evaluating social media creator content for brand partnerships.
@@ -63,6 +63,7 @@ class SummarizerService:
         transcript: TranscriptionResult | None,
         visual_moderation: VisualModerationResult | None,
     ) -> ContentSafetySummary:
+        logger.debug("summarization_started", video_url=video_url)
         prompt = self._build_prompt(video_url, transcript, visual_moderation)
 
         response = await self._client.messages.parse(
@@ -78,6 +79,7 @@ class SummarizerService:
                 f"Claude returned no parsed output (stop_reason={response.stop_reason})"
             )
 
+        logger.debug("summarization_completed", confidence=response.parsed_output.confidence)
         return response.parsed_output
 
     def _build_prompt(

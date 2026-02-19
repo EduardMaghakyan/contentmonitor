@@ -3,9 +3,13 @@ from __future__ import annotations
 import asyncio
 import hashlib
 
+import structlog
+
 from content_moderator.services.summarizer import ContentSafetySummary
 from content_moderator.services.transcription import ContentSafetyLabel, TranscriptionResult
 from content_moderator.services.visual_moderation import FrameAnalysis, VisualModerationResult
+
+logger = structlog.get_logger()
 
 _CANNED_TRANSCRIPTS = [
     (
@@ -37,6 +41,7 @@ def _is_risky(url: str) -> bool:
 
 class FakeTranscriptionService:
     async def transcribe(self, video_url: str) -> TranscriptionResult:
+        logger.debug("fake_transcription_called", video_url=video_url)
         await asyncio.sleep(0.3)
 
         h = _url_hash_int(video_url)
@@ -66,6 +71,7 @@ class FakeTranscriptionService:
 
 class FakeVisualModerationService:
     async def moderate_video(self, video_url: str) -> VisualModerationResult:
+        logger.debug("fake_visual_moderation_called", video_url=video_url)
         await asyncio.sleep(0.3)
 
         h = _url_hash_int(video_url)
@@ -107,6 +113,7 @@ class FakeSummarizerService:
         transcript: TranscriptionResult | None,
         visual_moderation: VisualModerationResult | None,
     ) -> ContentSafetySummary:
+        logger.debug("fake_summarizer_called", video_url=video_url)
         await asyncio.sleep(0.3)
 
         risky = _is_risky(video_url)

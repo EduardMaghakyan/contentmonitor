@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import time
 import uuid
+
+import structlog
 
 from content_moderator.models.responses import (
     TEXT_WEIGHTS,
@@ -25,7 +26,7 @@ from content_moderator.services.visual_moderation import (
     VisualModerationService,
 )
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 class OrchestratorService:
@@ -40,6 +41,7 @@ class OrchestratorService:
         self._summarizer = summarizer
 
     async def analyze(self, video_url: str) -> AnalysisResponse:
+        logger.debug("orchestrator_analyze_started", video_url=video_url)
         service_statuses: list[ServiceStatus] = []
 
         (transcript, ts_status), (visual, vs_status) = await asyncio.gather(
@@ -51,42 +53,67 @@ class OrchestratorService:
         summary, sum_status = await self._safe_summarize(video_url, transcript, visual)
         service_statuses.append(sum_status)
 
-        return self._build_response(video_url, transcript, visual, summary, service_statuses)
+        response = self._build_response(video_url, transcript, visual, summary, service_statuses)
+        logger.debug(
+            "orchestrator_analyze_completed",
+            video_url=video_url,
+            overall_score=response.overall_score,
+            overall_status=response.overall_status,
+        )
+        return response
 
     async def _safe_transcribe(self, url: str) -> tuple[TranscriptionResult | None, ServiceStatus]:
         start = time.monotonic()
         try:
             result = await self._transcription.transcribe(url)
+            duration_ms = round((time.monotonic() - start) * 1000, 1)
+            logger.info(
+                "pipeline_stage_completed",
+                service="assemblyai",
+                success=True,
+                duration_ms=duration_ms,
+            )
             return result, ServiceStatus(
                 service="assemblyai",
                 success=True,
-                duration_ms=round((time.monotonic() - start) * 1000, 1),
+                duration_ms=duration_ms,
             )
         except Exception as exc:
-            logger.exception("Transcription failed for %s", url)
+            duration_ms = round((time.monotonic() - start) * 1000, 1)
+            logger.exception("pipeline_stage_failed", service="assemblyai", duration_ms=duration_ms)
             return None, ServiceStatus(
                 service="assemblyai",
                 success=False,
                 error=str(exc),
-                duration_ms=round((time.monotonic() - start) * 1000, 1),
+                duration_ms=duration_ms,
             )
 
     async def _safe_moderate(self, url: str) -> tuple[VisualModerationResult | None, ServiceStatus]:
         start = time.monotonic()
         try:
             result = await self._visual.moderate_video(url)
+            duration_ms = round((time.monotonic() - start) * 1000, 1)
+            logger.info(
+                "pipeline_stage_completed",
+                service="sightengine",
+                success=True,
+                duration_ms=duration_ms,
+            )
             return result, ServiceStatus(
                 service="sightengine",
                 success=True,
-                duration_ms=round((time.monotonic() - start) * 1000, 1),
+                duration_ms=duration_ms,
             )
         except Exception as exc:
-            logger.exception("Visual moderation failed for %s", url)
+            duration_ms = round((time.monotonic() - start) * 1000, 1)
+            logger.exception(
+                "pipeline_stage_failed", service="sightengine", duration_ms=duration_ms
+            )
             return None, ServiceStatus(
                 service="sightengine",
                 success=False,
                 error=str(exc),
-                duration_ms=round((time.monotonic() - start) * 1000, 1),
+                duration_ms=duration_ms,
             )
 
     async def _safe_summarize(
@@ -98,18 +125,26 @@ class OrchestratorService:
         start = time.monotonic()
         try:
             result = await self._summarizer.summarize(url, transcript, visual)
+            duration_ms = round((time.monotonic() - start) * 1000, 1)
+            logger.info(
+                "pipeline_stage_completed",
+                service="anthropic",
+                success=True,
+                duration_ms=duration_ms,
+            )
             return result, ServiceStatus(
                 service="anthropic",
                 success=True,
-                duration_ms=round((time.monotonic() - start) * 1000, 1),
+                duration_ms=duration_ms,
             )
         except Exception as exc:
-            logger.exception("AI summarization failed for %s", url)
+            duration_ms = round((time.monotonic() - start) * 1000, 1)
+            logger.exception("pipeline_stage_failed", service="anthropic", duration_ms=duration_ms)
             return None, ServiceStatus(
                 service="anthropic",
                 success=False,
                 error=str(exc),
-                duration_ms=round((time.monotonic() - start) * 1000, 1),
+                duration_ms=duration_ms,
             )
 
     def _build_response(
