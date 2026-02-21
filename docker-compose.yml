@@ -23,6 +23,8 @@ services:
       - RATE=1
     depends_on:
       - app
+    profiles:
+      - load
 
   # --- Observability Stack ---
 
